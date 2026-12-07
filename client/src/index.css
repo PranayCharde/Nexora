@@ -1,2 +1,55 @@
 @import "tailwindcss";
 
+@keyframes nexora-scroll-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes nexora-reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(36px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nexora-hero-float {
+  from {
+    transform: translateY(0) scale(1);
+  }
+  to {
+    transform: translateY(-24px) scale(0.97);
+  }
+}
+
+/* Progressive enhancement: only apply scroll-driven timelines when supported & motion is allowed */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .scroll-progress-bar {
+      transform-origin: left center;
+      animation: nexora-scroll-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+
+    .scroll-hero-card {
+      animation: nexora-hero-float linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 450px;
+    }
+  }
+
+  @supports (animation-timeline: view()) {
+    .scroll-reveal {
+      animation: nexora-reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 28%;
+    }
+  }
+}

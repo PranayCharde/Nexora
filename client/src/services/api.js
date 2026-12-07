@@ -115,11 +115,19 @@ export const crmApi = {
   listCustomers: () => apiRequest('/api/v1/crm/customers'),
   createCustomer: (payload) =>
     apiRequest('/api/v1/crm/customers', { method: 'POST', body: JSON.stringify(payload) }),
+  updateCustomer: (id, payload) =>
+    apiRequest(`/api/v1/crm/customers/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteCustomer: (id) =>
+    apiRequest(`/api/v1/crm/customers/${id}`, { method: 'DELETE' }),
   listLeads: () => apiRequest('/api/v1/crm/leads'),
   createLead: (payload) =>
     apiRequest('/api/v1/crm/leads', { method: 'POST', body: JSON.stringify(payload) }),
   updateLead: (id, payload) =>
     apiRequest(`/api/v1/crm/leads/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  convertLead: (id) =>
+    apiRequest(`/api/v1/crm/leads/${id}/convert`, { method: 'POST' }),
+  deleteLead: (id) =>
+    apiRequest(`/api/v1/crm/leads/${id}`, { method: 'DELETE' }),
 };
 
 export const taskApi = {

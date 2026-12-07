@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import crypto from 'crypto';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import app from '../src/app.js';
@@ -116,30 +117,41 @@ describe('Nexora SaaS API Integration & Tenant Isolation Tests', () => {
       });
     expect(saveRes.status).toBe(200);
 
-    const webhookRes = await request(app)
-      .post('/api/v1/webhooks/whatsapp')
-      .send({
-        entry: [
-          {
-            changes: [
-              {
-                value: {
-                  metadata: { phone_number_id: phoneNumberId },
-                  contacts: [{ wa_id: '919876543210', profile: { name: 'Aarav' } }],
-                  messages: [
-                    {
-                      id: `wamid_${ts}`,
-                      from: '919876543210',
-                      type: 'text',
-                      text: { body: 'What is the price?' },
-                    },
-                  ],
-                },
+    const webhookPayload = {
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                metadata: { phone_number_id: phoneNumberId },
+                contacts: [{ wa_id: '919876543210', profile: { name: 'Aarav' } }],
+                messages: [
+                  {
+                    id: `wamid_${ts}`,
+                    from: '919876543210',
+                    type: 'text',
+                    text: { body: 'What is the price?' },
+                  },
+                ],
               },
-            ],
-          },
-        ],
-      });
+            },
+          ],
+        },
+      ],
+    };
+
+    const reqBuilder = request(app).post('/api/v1/webhooks/whatsapp');
+    if (process.env.META_APP_SECRET) {
+      const sig =
+        'sha256=' +
+        crypto
+          .createHmac('sha256', process.env.META_APP_SECRET)
+          .update(JSON.stringify(webhookPayload))
+          .digest('hex');
+      reqBuilder.set('x-hub-signature-256', sig);
+    }
+
+    const webhookRes = await reqBuilder.send(webhookPayload);
     expect(webhookRes.status).toBe(200);
 
     const convs = await agentA
@@ -147,6 +159,21 @@ describe('Nexora SaaS API Integration & Tenant Isolation Tests', () => {
       .set('x-business-id', businessIdA);
     expect(convs.status).toBe(200);
     expect(convs.body.data.conversations.some((c) => c.customerPhone === '919876543210')).toBe(true);
+
+    // Verify incoming WhatsApp message auto-synced a Lead into CRM & can convert to Customer
+    const leadsRes = await agentA
+      .get('/api/v1/crm/leads')
+      .set('x-business-id', businessIdA);
+    expect(leadsRes.status).toBe(200);
+    const syncedLead = leadsRes.body.data.leads.find((l) => l.phone === '919876543210');
+    expect(syncedLead).toBeDefined();
+    expect(syncedLead.source).toBe('whatsapp');
+
+    const convertRes = await agentA
+      .post(`/api/v1/crm/leads/${syncedLead._id}/convert`)
+      .set('x-business-id', businessIdA);
+    expect(convertRes.status).toBe(201);
+    expect(convertRes.body.data.lead.stage).toBe('won');
   });
 
   it('blocks ordinary users from /api/v1/admin/overview', async () => {

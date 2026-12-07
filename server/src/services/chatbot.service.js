@@ -3,6 +3,8 @@ import Conversation from '../models/Conversation.model.js';
 import Message from '../models/Message.model.js';
 import Integration from '../models/Integration.model.js';
 import Order from '../models/Order.model.js';
+import Customer from '../models/Customer.model.js';
+import Lead from '../models/Lead.model.js';
 import { sendWhatsAppMessage } from '../integrations/whatsapp.adapter.js';
 import { classifyCustomerQuery, generateBotReply } from '../integrations/ai.adapter.js';
 import { emitToBusiness } from '../sockets/index.js';
@@ -29,8 +31,28 @@ export async function handleIncomingCustomerMessage({
   });
 
   if (!conversation) {
+    // Auto-sync incoming WhatsApp/Meta contact with CRM (Customer or Lead)
+    let matchedCustomer = customerPhone
+      ? await Customer.findOne({ businessId, phone: customerPhone })
+      : null;
+
+    if (!matchedCustomer && customerPhone) {
+      const existingLead = await Lead.findOne({ businessId, phone: customerPhone });
+      if (!existingLead) {
+        await Lead.create({
+          businessId,
+          name: customerName || customerPhone || 'WhatsApp Lead',
+          phone: customerPhone,
+          source: ['whatsapp', 'instagram', 'facebook'].includes(channel) ? channel : 'whatsapp',
+          stage: 'new',
+          notes: `Auto-created from ${channel} conversation.`,
+        });
+      }
+    }
+
     conversation = await Conversation.create({
       businessId,
+      customerId: matchedCustomer?._id || null,
       channel,
       customerName: customerName || customerPhone || 'WhatsApp Customer',
       customerPhone,
