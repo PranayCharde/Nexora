@@ -1,0 +1,22 @@
+import mongoose from 'mongoose';
+
+const categorySchema = new mongoose.Schema(
+  {
+    businessId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Business',
+      required: true,
+      index: true,
+    },
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    slug: { type: String, required: true, lowercase: true, trim: true },
+    description: { type: String, trim: true, default: '' },
+    isActive: { type: Boolean, default: true },
+  },
+  { timestamps: true }
+);
+
+categorySchema.index({ businessId: 1, slug: 1 }, { unique: true });
+
+export default mongoose.model('Category', categorySchema);
+
